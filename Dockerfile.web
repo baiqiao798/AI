@@ -1,0 +1,21 @@
+# Dockerfile.web
+# -----------------------------------------------------
+# Build React + Tailwind into /dist, then serve via a tiny static server on :8080
+
+# 1) Builder stage: install deps (incl. dev), build to dist/
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+# 2) Runtime stage: copy only what’s needed to run the static server
+FROM node:20-alpine
+WORKDIR /app
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/scripts ./scripts
+COPY --from=builder /app/package.json ./package.json
+ENV NODE_ENV=production
+EXPOSE 8080
+CMD ["node", "scripts/static-server.mjs"]

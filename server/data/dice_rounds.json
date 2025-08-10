@@ -1,0 +1,46 @@
+[
+  {
+    "id": 1,
+    "userId": 2,
+    "bet": 42,
+    "chance": 30,
+    "target": "under",
+    "roll": 30.37,
+    "win": false,
+    "payout": 0,
+    "createdAt": "2025-08-10T19:27:03.165Z"
+  },
+  {
+    "id": 2,
+    "userId": 2,
+    "bet": 5,
+    "chance": 50,
+    "target": "over",
+    "roll": 13.34,
+    "win": false,
+    "payout": 0,
+    "createdAt": "2025-08-10T19:29:25.642Z"
+  },
+  {
+    "id": 3,
+    "userId": 2,
+    "bet": 5,
+    "chance": 50,
+    "target": "under",
+    "roll": 97.17,
+    "win": false,
+    "payout": 0,
+    "createdAt": "2025-08-10T19:29:28.326Z"
+  },
+  {
+    "id": 4,
+    "userId": 2,
+    "bet": 5,
+    "chance": 50,
+    "target": "over",
+    "roll": 69.72,
+    "win": true,
+    "payout": 9.8,
+    "createdAt": "2025-08-10T19:29:29.895Z"
+  }
+]

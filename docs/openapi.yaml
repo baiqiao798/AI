@@ -1,0 +1,581 @@
+# BetX Public API (MVP)
+# OpenAPI 3.1.0 — Contracts for Auth, Wallet (stub), Provably Fair, Games (6 titles), Support chat fallback, and KYC stubs.
+openapi: 3.1.0
+info:
+  title: BetX API
+  version: 0.1.0
+  summary: Minimal full-stack MVP contracts for six provably-fair games, wallet stubs, auth, and support chat fallback.
+  description: |
+    - Auth: cookie-based sessions (HttpOnly). Access cookie: betx_access, Refresh cookie: betx_refresh.
+    - Wallet: Stubbed deposits/withdrawals with fake state transitions (no real chain integration).
+    - Provably Fair (PF): HMAC-SHA256(serverSeed, `${clientSeed}:${nonce}`), first 4 bytes → [0,1) uniform roll.
+    - Games supported: slots, dice, hilo, blackjack, bingo, roulette.
+    - Support: WebSocket recommended; REST fallback included here.
+servers:
+  - url: http://localhost:4000
+    description: Local Development
+  - url: https://api.betx.example.com
+    description: Production
+tags:
+  - name: Auth
+  - name: KYC
+  - name: Wallet
+  - name: ProvablyFair
+  - name: Games
+  - name: Rounds
+  - name: Support
+security:
+  - cookieAuth: []
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: betx_access
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: betx_refresh
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        code: { type: string, example: "bad_request" }
+        message: { type: string, example: "Invalid input" }
+      required: [code, message]
+
+    User:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        roles:
+          type: array
+          items: { type: string, enum: [user, agent, admin] }
+        kycStatus: { type: string, enum: [unverified, pending, verified, rejected], default: unverified }
+      required: [id, email, roles, kycStatus]
+
+    MeResponse:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+      required: [user]
+
+    AuthRegisterRequest:
+      type: object
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6, maxLength: 128 }
+      required: [email, password]
+
+    AuthLoginRequest:
+      type: object
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6, maxLength: 128 }
+      required: [email, password]
+
+    WalletSummary:
+      type: object
+      properties:
+        totalUsd: { type: number, format: double, example: 1234.56 }
+        assets:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetBalance"
+      required: [totalUsd, assets]
+
+    AssetBalance:
+      type: object
+      properties:
+        asset: { type: string, example: "USDT" }
+        balance: { type: number, format: double, example: 250.5 }
+      required: [asset, balance]
+
+    DepositRequest:
+      type: object
+      properties:
+        asset: { type: string, example: "USDT" }
+        amount: { type: number, format: double, minimum: 0.01 }
+      required: [asset, amount]
+
+    DepositResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [requested, credited], example: requested }
+      required: [id, status]
+
+    WithdrawalRequest:
+      type: object
+      properties:
+        asset: { type: string, example: "USDT" }
+        amount: { type: number, format: double, minimum: 0.01 }
+        toAddress: { type: string, example: "0xabc...xyz" }
+      required: [asset, amount, toAddress]
+
+    WithdrawalResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        status:
+          type: string
+          enum: [requested, approved, broadcast, completed, rejected]
+          example: requested
+      required: [id, status]
+
+    PFCurrent:
+      type: object
+      properties:
+        serverSeedHash: { type: string, example: "sha256:1b2f...e9" }
+        nonceStart: { type: integer, format: int64, example: 0 }
+      required: [serverSeedHash, nonceStart]
+
+    PFRevealRotate:
+      type: object
+      properties:
+        revealedServerSeed: { type: string, example: "s3cr3t-seed-previous" }
+        newServerSeedHash: { type: string, example: "sha256:abcd...1234" }
+      required: [revealedServerSeed, newServerSeedHash]
+
+    Game:
+      type: object
+      properties:
+        code:
+          type: string
+          enum: [slots, dice, hilo, blackjack, bingo, roulette]
+        name: { type: string }
+        rtp: { type: number, format: double, example: 0.97 }
+        volatility: { type: string, example: "medium" }
+        status: { type: string, enum: [active, disabled], example: active }
+      required: [code, name, rtp, volatility, status]
+
+    Round:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        gameCode: { type: string, enum: [slots, dice, hilo, blackjack, bingo, roulette] }
+        userId: { type: integer, format: int64 }
+        input: { type: object, additionalProperties: true }
+        outcome: { type: object, additionalProperties: true }
+        wagerAmount: { type: number, format: double }
+        payoutAmount: { type: number, format: double }
+        serverSeedHash: { type: string }
+        clientSeed: { type: string }
+        nonce: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+      required:
+        [id, gameCode, userId, input, outcome, wagerAmount, payoutAmount, serverSeedHash, clientSeed, nonce, createdAt]
+
+    RoundCreateRequest:
+      type: object
+      properties:
+        amount: { type: number, format: double, minimum: 0.01 }
+        clientSeed: { type: string, minLength: 1, maxLength: 64 }
+        params:
+          type: object
+          additionalProperties: true
+          description: |
+            Game-specific parameters.
+            - dice: { kind: "under"|"over", threshold: 1..9999 }
+            - hilo: { guess: "higher"|"lower", refCard?: "7H" } (refCard optional for first draw)
+            - slots: { line?: 1 } (MVP single payline)
+            - blackjack: { actionSequence: ["hit","hit","stand"] } (MVP resolves in one request)
+            - bingo: { } (instant)
+            - roulette: { betType, value, amountPerBet? } (MVP one bet per round)
+      required: [amount, clientSeed]
+
+    RoundCreateResponse:
+      type: object
+      properties:
+        round: { $ref: "#/components/schemas/Round" }
+      required: [round]
+
+    RoundVerifyResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        method: { type: string, example: "HMAC-SHA256(serverSeed, `${clientSeed}:${nonce}`)" }
+        inputs:
+          type: object
+          properties:
+            serverSeed: { type: string }
+            clientSeed: { type: string }
+            nonce: { type: integer, format: int64 }
+            serverSeedHash: { type: string }
+      required: [ok, method, inputs]
+
+    SupportMessage:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        conversationId: { type: integer, format: int64 }
+        sender: { type: string, enum: [user, agent, system] }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, conversationId, sender, body, createdAt]
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register with email/password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AuthRegisterRequest" }
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userId: { type: integer, format: int64 }
+                required: [userId]
+        "400":
+          description: Invalid input or email exists
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login, sets HttpOnly cookies
+      description: On success, server sets betx_access and betx_refresh cookies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AuthLoginRequest" }
+      responses:
+        "200":
+          description: Login success
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "401":
+          description: Wrong credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate access token using refresh cookie
+      security:
+        - refreshCookie: []
+      responses:
+        "200":
+          description: New access cookie issued
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "401":
+          description: Invalid/expired refresh cookie
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout and clear cookies
+      responses:
+        "204":
+          description: Logged out
+        "401":
+          description: Not logged in
+
+  /me:
+    get:
+      tags: [Auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "401":
+          description: Not authenticated
+
+  /kyc/submit:
+    post:
+      tags: [KYC]
+      summary: KYC stub - always verifies for MVP
+      responses:
+        "200":
+          description: Mark current user as verified
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [verified], example: verified }
+                required: [status]
+        "401":
+          description: Not authenticated
+
+  /kyc/status:
+    get:
+      tags: [KYC]
+      summary: Query KYC status (stubbed)
+      responses:
+        "200":
+          description: KYC status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [unverified, pending, verified, rejected] }
+                required: [status]
+        "401":
+          description: Not authenticated
+
+  /wallet/summary:
+    get:
+      tags: [Wallet]
+      summary: Wallet balances summary
+      responses:
+        "200":
+          description: Aggregated balances
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WalletSummary" }
+        "401":
+          description: Not authenticated
+
+  /wallet/deposits:
+    post:
+      tags: [Wallet]
+      summary: Request a deposit (stub)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DepositRequest" }
+      responses:
+        "200":
+          description: Deposit request accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepositResponse" }
+        "401":
+          description: Not authenticated
+
+  /wallet/withdrawals:
+    post:
+      tags: [Wallet]
+      summary: Request a withdrawal (stub)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WithdrawalRequest" }
+      responses:
+        "200":
+          description: Withdrawal request accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WithdrawalResponse" }
+        "401":
+          description: Not authenticated
+
+  /pf/current:
+    get:
+      tags: [ProvablyFair]
+      summary: Get current server seed hash and starting nonce
+      responses:
+        "200":
+          description: Current PF state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PFCurrent" }
+
+  /pf/reveal-rotate:
+    post:
+      tags: [ProvablyFair]
+      summary: Reveal previous server seed and rotate a new one (admin/service)
+      responses:
+        "200":
+          description: Previous revealed and new hash published
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PFRevealRotate" }
+        "403":
+          description: Forbidden (not admin/service)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /games:
+    get:
+      tags: [Games]
+      summary: List supported games
+      responses:
+        "200":
+          description: Games list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Game" }
+
+  /games/{code}/rounds:
+    post:
+      tags: [Rounds]
+      summary: Create and settle a game round (single-step)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string, enum: [slots, dice, hilo, blackjack, bingo, roulette] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoundCreateRequest" }
+      responses:
+        "200":
+          description: Round created and settled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoundCreateResponse" }
+        "400":
+          description: Invalid params or insufficient balance
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Not authenticated
+
+  /rounds/{id}:
+    get:
+      tags: [Rounds]
+      summary: Get round detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Round detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  round: { $ref: "#/components/schemas/Round" }
+                required: [round]
+        "404":
+          description: Round not found
+
+  /rounds/{id}/verify:
+    get:
+      tags: [Rounds]
+      summary: Verify round outcome by revealing server seed (after rotation)
+      description: |
+        Client recomputes: h = HMAC-SHA256(serverSeed, `${clientSeed}:${nonce}`)
+        Map the first 4 bytes of h to uint32 u, then v = u / 2^32 ⇒ roll in [0,1).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Verification data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoundVerifyResponse" }
+        "404":
+          description: Round not found or seed not yet revealed
+
+  /support/agent/login:
+    post:
+      tags: [Support]
+      summary: Agent login (fixed accounts only — kefu1/2/3)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user: { type: string, enum: [kefu1, kefu2, kefu3] }
+                pass: { type: string, description: "Must equal user for MVP" }
+              required: [user, pass]
+      responses:
+        "200":
+          description: Agent logged in (agent role attached to session)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+                required: [ok]
+        "401":
+          description: Wrong credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /support/messages:
+    get:
+      tags: [Support]
+      summary: List messages of the current user's open conversation
+      parameters:
+        - name: conversationId
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Messages list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SupportMessage" }
+        "401":
+          description: Not authenticated
+    post:
+      tags: [Support]
+      summary: Send a message to the current conversation (user or agent)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                conversationId: { type: integer, format: int64 }
+                body: { type: string }
+              required: [conversationId, body]
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupportMessage" }
+        "401":
+          description: Not authenticated
+        "404":
+          description: Conversation not found

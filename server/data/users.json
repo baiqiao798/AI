@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "email": "sofia@gmail.com",
+    "password": "qwer08..",
+    "roles": [
+      "user"
+    ],
+    "kycStatus": "unverified"
+  },
+  {
+    "id": 2,
+    "email": "you@gmail.com",
+    "password": "qwer08..",
+    "roles": [
+      "user"
+    ],
+    "kycStatus": "unverified"
+  }
+]

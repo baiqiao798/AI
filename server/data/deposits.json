@@ -1,0 +1,11 @@
+[
+  {
+    "id": 1,
+    "userId": 2,
+    "asset": "USDT",
+    "amount": 300,
+    "status": "requested",
+    "createdAt": "2025-08-10T19:25:30.442Z",
+    "creditedAt": null
+  }
+]

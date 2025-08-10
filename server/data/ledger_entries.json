@@ -1,0 +1,68 @@
+[
+  {
+    "id": 1,
+    "accountId": "2:USDT",
+    "userId": 2,
+    "asset": "USDT",
+    "delta": 300,
+    "balanceAfter": 500,
+    "refType": "deposit",
+    "refId": "dep:1",
+    "createdAt": "2025-08-10T19:25:30.442Z"
+  },
+  {
+    "id": 2,
+    "accountId": "2:USDT",
+    "userId": 2,
+    "asset": "USDT",
+    "delta": -42,
+    "balanceAfter": 458,
+    "refType": "bet",
+    "refId": "dice:1",
+    "createdAt": "2025-08-10T19:27:03.165Z"
+  },
+  {
+    "id": 3,
+    "accountId": "2:USDT",
+    "userId": 2,
+    "asset": "USDT",
+    "delta": -5,
+    "balanceAfter": 453,
+    "refType": "bet",
+    "refId": "dice:2",
+    "createdAt": "2025-08-10T19:29:25.642Z"
+  },
+  {
+    "id": 4,
+    "accountId": "2:USDT",
+    "userId": 2,
+    "asset": "USDT",
+    "delta": -5,
+    "balanceAfter": 448,
+    "refType": "bet",
+    "refId": "dice:3",
+    "createdAt": "2025-08-10T19:29:28.326Z"
+  },
+  {
+    "id": 5,
+    "accountId": "2:USDT",
+    "userId": 2,
+    "asset": "USDT",
+    "delta": -5,
+    "balanceAfter": 443,
+    "refType": "bet",
+    "refId": "dice:4",
+    "createdAt": "2025-08-10T19:29:29.895Z"
+  },
+  {
+    "id": 6,
+    "accountId": "2:USDT",
+    "userId": 2,
+    "asset": "USDT",
+    "delta": 9.8,
+    "balanceAfter": 452.8,
+    "refType": "payout",
+    "refId": "dice:4",
+    "createdAt": "2025-08-10T19:29:29.895Z"
+  }
+]

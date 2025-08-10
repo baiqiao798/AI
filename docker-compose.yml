@@ -1,0 +1,33 @@
+# docker-compose.yml
+# -----------------------------------------------------
+# One command to run full stack:
+#   docker-compose up -d
+# Web: http://localhost:8080
+# API: http://localhost:4000
+# Data persists under ./server/data (mounted volume)
+
+version: "3.9"
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: betx-api
+    environment:
+      - FRONT_ORIGIN=http://localhost:8080,http://localhost:5173
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./server/data:/app/server/data
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: betx-web
+    environment:
+      - NODE_ENV=production
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
